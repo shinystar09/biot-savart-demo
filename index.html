@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>毕奥-萨伐尔定律 (Biot-Savart Law) 演示</title>
+<style>
+  :root {
+    --bg: #1a1d23;
+    --panel: #21252b;
+    --border: #333842;
+    --text: #abb2bf;
+    --text-bright: #e5e7eb;
+    --accent: #61afef;
+    --green: #98c379;
+    --red: #e06c75;
+    --yellow: #e5c07b;
+    --blue: #61afef;
+    --slider-track: #3a3f4b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .container {
+    display: flex;
+    gap: 24px;
+    padding: 24px;
+    height: 100vh;
+    max-width: 1200px;
+    width: 100%;
+  }
+  .canvas-panel {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .control-panel {
+    width: 340px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    overflow-y: auto;
+  }
+  .control-panel h1 {
+    font-size: 1.25rem;
+    color: var(--text-bright);
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: -4px;
+  }
+  .formula {
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    line-height: 1.6;
+  }
+  .formula .big { font-size: 1.15rem; }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-group label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.85rem;
+    color: var(--text-bright);
+  }
+  .control-group label .param-name { font-weight: 600; }
+  .control-group label .param-value {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+    min-width: 70px;
+    text-align: right;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--slider-track);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 6px rgba(97,175,239,0.4);
+  }
+  .result-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .result-box .label-text {
+    font-size: 0.8rem;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .result-box .db-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: var(--red);
+  }
+  .result-box .db-unit { font-size: 0.85rem; color: var(--text); }
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    font-size: 0.78rem;
+  }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .legend .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .note {
+    font-size: 0.75rem;
+    color: var(--text);
+    text-align: center;
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="canvas-panel">
+    <canvas id="canvas"></canvas>
+  </div>
+  <div class="control-panel">
+    <h1>毕奥-萨伐尔定律</h1>
+    <div class="formula">
+      <span class="big">d<strong>B</strong></span> =
+      <span style="color:#61afef">μ₀</span>/4π ·
+      <span style="color:#98c379">I d<b>l</b></span> × <b>r̂</b> / r²
+    </div>
+
+    <div class="control-group">
+      <label>
+        <span class="param-name" style="color:#98c379;">I — 电流</span>
+        <span class="param-value" id="valI">5.00 A</span>
+      </label>
+      <input type="range" id="sliderI" min="0.1" max="10" step="0.1" value="5">
+    </div>
+
+    <div class="control-group">
+      <label>
+        <span class="param-name" style="color:#98c379;">|d<b>l</b>| — 线元长度</span>
+        <span class="param-value" id="valDl">0.50 m</span>
+      </label>
+      <input type="range" id="sliderDl" min="0.01" max="1" step="0.01" value="0.5">
+    </div>
+
+    <div class="control-group">
+      <label>
+        <span class="param-name" style="color:#61afef;">r — 距离</span>
+        <span class="param-value" id="valR">0.50 m</span>
+      </label>
+      <input type="range" id="sliderR" min="0.05" max="1" step="0.01" value="0.5">
+    </div>
+
+    <div class="control-group">
+      <label>
+        <span class="param-name" style="color:#e5c07b;">θ — 夹角 (dl 与 r)</span>
+        <span class="param-value" id="valTheta">90°</span>
+      </label>
+      <input type="range" id="sliderTheta" min="0" max="90" step="1" value="90">
+    </div>
+
+    <div class="result-box">
+      <div class="label-text">磁感应强度 |d<strong>B</strong>|</div>
+      <div class="db-value" id="dbValue">—</div>
+      <div class="db-unit">T（特斯拉）</div>
+    </div>
+
+    <div class="legend">
+      <span><span class="dot" style="background:#98c379;"></span> I d<b>l</b></span>
+      <span><span class="dot" style="background:#61afef;"></span> <b>r</b></span>
+      <span><span class="dot" style="background:#e06c75;"></span> d<b>B</b></span>
+    </div>
+
+    <div class="note">
+      d<b>B</b> 方向由右手定则确定：四指从 d<b>l</b> 弯向 <b>r̂</b>，拇指方向即为 d<b>B</b><br>
+      ⊙ 指出纸面 &nbsp;|&nbsp; ⊗ 指入纸面
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+// DOM elements
+const sliderI = document.getElementById('sliderI');
+const sliderDl = document.getElementById('sliderDl');
+const sliderR = document.getElementById('sliderR');
+const sliderTheta = document.getElementById('sliderTheta');
+const valI = document.getElementById('valI');
+const valDl = document.getElementById('valDl');
+const valR = document.getElementById('valR');
+const valTheta = document.getElementById('valTheta');
+const dbValue = document.getElementById('dbValue');
+
+// Constants
+const MU0_OVER_4PI = 1e-7; // μ₀/4π = 10⁻⁷ T·m/A
+
+// State
+let I = parseFloat(sliderI.value);
+let dl = parseFloat(sliderDl.value);
+let r = parseFloat(sliderR.value);
+let thetaDeg = parseInt(sliderTheta.value);
+
+function calcDB(I, dl, r, thetaDeg) {
+  const thetaRad = thetaDeg * Math.PI / 180;
+  if (r < 1e-9 || Math.abs(Math.sin(thetaRad)) < 1e-12) return 0;
+  return MU0_OVER_4PI * I * dl * Math.sin(thetaRad) / (r * r);
+}
+
+function formatSI(value) {
+  if (value === 0) return '0';
+  if (value < 1e-15) return '0';
+  if (value >= 0.01) return value.toFixed(4);
+  return value.toExponential(3);
+}
+
+function updateValues() {
+  I = parseFloat(sliderI.value);
+  dl = parseFloat(sliderDl.value);
+  r = parseFloat(sliderR.value);
+  thetaDeg = parseInt(sliderTheta.value);
+
+  valI.textContent = I.toFixed(2) + ' A';
+  valDl.textContent = dl.toFixed(2) + ' m';
+  valR.textContent = r.toFixed(2) + ' m';
+  valTheta.textContent = thetaDeg + '°';
+
+  const dB = calcDB(I, dl, r, thetaDeg);
+  dbValue.textContent = formatSI(dB);
+}
+
+function resize() {
+  const panel = canvas.parentElement;
+  const rect = panel.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = rect.width;
+  const h = rect.height;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+}
+
+function drawArrow(fromX, fromY, toX, toY, color, lineWidth, headSize) {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 1e-6) return;
+
+  const ux = dx / len;
+  const uy = dy / len;
+
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.lineTo(toX, toY);
+  ctx.stroke();
+
+  // Arrowhead
+  const hx1 = toX - headSize * ux + headSize * 0.4 * uy;
+  const hy1 = toY - headSize * uy - headSize * 0.4 * ux;
+  const hx2 = toX - headSize * ux - headSize * 0.4 * uy;
+  const hy2 = toY - headSize * uy + headSize * 0.4 * ux;
+
+  ctx.beginPath();
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(hx1, hy1);
+  ctx.lineTo(hx2, hy2);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawCross(wx, wy, size, color, lineWidth) {
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lineWidth;
+  const r = size / 2;
+  ctx.beginPath();
+  ctx.moveTo(wx - r, wy - r);
+  ctx.lineTo(wx + r, wy + r);
+  ctx.moveTo(wx + r, wy - r);
+  ctx.lineTo(wx - r, wy + r);
+  ctx.stroke();
+  // Circle around the cross
+  ctx.beginPath();
+  ctx.arc(wx, wy, r, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawDot(wx, wy, size, color) {
+  const r = size / 2;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(wx, wy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(wx, wy, r * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function draw() {
+  const w = canvas.width / (window.devicePixelRatio || 1);
+  const h = canvas.height / (window.devicePixelRatio || 1);
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Coordinate system
+  const cx = w * 0.4;
+  const cy = h * 0.5;
+  const scale = Math.min(w, h) * 0.35; // pixels per meter
+
+  // Background grid
+  ctx.strokeStyle = '#2c313a';
+  ctx.lineWidth = 0.5;
+  const gridStep = 0.1; // meters
+  for (let g = -2; g <= 2; g += gridStep) {
+    const gy = cy - g * scale;
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    ctx.stroke();
+    const gx = cx + g * scale;
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, h);
+    ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = '#4a505e';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, 0);
+  ctx.lineTo(cx, h);
+  ctx.moveTo(0, cy);
+  ctx.lineTo(w, cy);
+  ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = '#6a7282';
+  ctx.font = '12px system-ui';
+  ctx.textAlign = 'left';
+  for (let g = -2; g <= 2; g += 0.2) {
+    if (g === 0) continue;
+    const lx = cx + g * scale;
+    const ly = cy - g * scale;
+    // x-axis ticks
+    if (Math.abs(g * scale) > 20) {
+      ctx.fillText(g.toFixed(1) + 'm', lx + 4, cy + 14);
+    }
+    // y-axis ticks
+    if (Math.abs(g * scale) > 20 && g > 0) {
+      ctx.fillText(g.toFixed(1) + 'm', cx + 6, ly + 4);
+    }
+  }
+
+  // Wire (vertical line through origin)
+  ctx.strokeStyle = '#4a5568';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 4]);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 1.5 * scale);
+  ctx.lineTo(cx, cy + 1.5 * scale);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // dl vector — current element on the wire (green, along +y = up on screen = -y in canvas)
+  const dlScreenLen = dl * scale;
+  const dlFromX = cx;
+  const dlFromY = cy + dlScreenLen / 2;
+  const dlToX = cx;
+  const dlToY = cy - dlScreenLen / 2;
+  drawArrow(dlFromX, dlFromY, dlToX, dlToY, '#98c379', 4, 14);
+
+  // dl label
+  ctx.fillStyle = '#98c379';
+  ctx.font = 'bold 13px system-ui';
+  ctx.textAlign = 'left';
+  ctx.fillText('I dℓ', dlToX + 10, dlToY + 4);
+
+  // Observation point P at angle theta from the y-axis (dl direction)
+  const thetaRad = thetaDeg * Math.PI / 180;
+  const Px_world = r * Math.sin(thetaRad); // world x
+  const Py_world = r * Math.cos(thetaRad); // world y
+  const Px = cx + Px_world * scale;
+  const Py = cy - Py_world * scale;
+
+  // r vector — from center of dl to P (blue)
+  const rFromX = cx;
+  const rFromY = cy;
+  const rToX = Px;
+  const rToY = Py;
+  drawArrow(rFromX, rFromY, rToX, rToY, '#61afef', 3, 12);
+
+  // dashed arc to show angle theta
+  ctx.strokeStyle = '#e5c07b';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  const arcRadius = 30;
+  ctx.beginPath();
+  ctx.arc(cx, cy, arcRadius, -Math.PI / 2, -Math.PI / 2 + thetaRad);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Theta label
+  if (thetaDeg > 3 && thetaDeg < 87) {
+    const midAngle = -Math.PI / 2 + thetaRad / 2;
+    const labelR = arcRadius + 14;
+    ctx.fillStyle = '#e5c07b';
+    ctx.font = '12px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('θ=' + thetaDeg + '°', cx + labelR * Math.cos(midAngle), cy + labelR * Math.sin(midAngle));
+  } else if (thetaDeg >= 87) {
+    ctx.fillStyle = '#e5c07b';
+    ctx.font = '12px system-ui';
+    ctx.textAlign = 'left';
+    ctx.fillText('θ=' + thetaDeg + '°', cx + arcRadius + 8, cy - arcRadius - 2);
+  }
+
+  // r label
+  const rMidX = (rFromX + rToX) / 2;
+  const rMidY = (rFromY + rToY) / 2;
+  ctx.fillStyle = '#61afef';
+  ctx.font = 'bold 12px system-ui';
+  ctx.textAlign = 'left';
+  const rLabelOffset = 12;
+  // Position label perpendicular to r vector
+  const rDx = rToX - rFromX;
+  const rDy = rToY - rFromY;
+  const rLen = Math.sqrt(rDx * rDx + rDy * rDy);
+  if (rLen > 0) {
+    const nx = -rDy / rLen;
+    const ny = rDx / rLen;
+    ctx.fillText('r=' + r.toFixed(2) + 'm', rMidX + nx * rLabelOffset, rMidY + ny * rLabelOffset);
+  }
+
+  // Observation point P
+  ctx.fillStyle = '#e5c07b';
+  ctx.beginPath();
+  ctx.arc(Px, Py, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e5c07b';
+  ctx.font = 'bold 12px system-ui';
+  ctx.textAlign = 'left';
+  ctx.fillText('P', Px + 10, Py - 8);
+
+  // dB direction indicator at P
+  // dl is along +y = (0, dl, 0), r vector in world coords = (Px_world, Py_world, 0)
+  // dl × r = (0, dl, 0) × (Px_world, Py_world, 0) = (0*0 - dl*0, 0*Px_world - 0*0, 0*Py_world - dl*Px_world)
+  // = (0, 0, -dl*Px_world)
+  // So if Px_world > 0 (P is to the right), dB points into page (-z)
+  // If Px_world < 0 (P is to the left), dB points out of page (+z)
+  const crossZ = -dl * Px_world; // z-component of dl × r (unnormalized)
+  const dBintoPage = crossZ < 0; // negative z = into page
+
+  const dB = calcDB(I, dl, r, thetaDeg);
+  const crossSize = Math.max(10, Math.min(28, 10 + Math.log10(Math.max(dB, 1e-14)) + 14) * 0.9);
+
+  if (dBintoPage) {
+    // Into page: ⊗ (cross in circle)
+    drawCross(Px, Py, crossSize, '#e06c75', 2.5);
+  } else {
+    // Out of page: ⊙ (dot in circle)
+    drawDot(Px, Py, crossSize, '#e06c75');
+  }
+
+  // dB label with value
+  ctx.fillStyle = '#e06c75';
+  ctx.font = 'bold 12px system-ui';
+  ctx.textAlign = 'left';
+  const dbLabelX = Px + crossSize / 2 + 12;
+  const dbLabelY = Py - crossSize / 2 - 4;
+  ctx.fillText('dB=' + formatSI(dB) + ' T', dbLabelX, dbLabelY);
+  ctx.font = '11px system-ui';
+  ctx.fillText(dBintoPage ? '(⊗ 入纸面)' : '(⊙ 出纸面)', dbLabelX, dbLabelY + 16);
+
+  // Legend at top-left of canvas
+  ctx.fillStyle = 'rgba(26,29,35,0.85)';
+  ctx.fillRect(8, 8, 200, 70);
+  ctx.strokeStyle = '#333842';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(8, 8, 200, 70);
+  ctx.font = '12px system-ui';
+  ctx.fillStyle = '#abb2bf';
+  ctx.textAlign = 'left';
+  ctx.fillText('μ₀/4π = 10⁻⁷ T·m/A', 20, 30);
+  const dB2 = calcDB(I, dl, r, thetaDeg);
+  ctx.fillText('|dB| = ' + formatSI(dB2) + ' T', 20, 48);
+  ctx.fillText('方向: ' + (dBintoPage ? '⊗ 入纸面 (-z)' : '⊙ 出纸面 (+z)'), 20, 66);
+}
+
+function render() {
+  resize();
+  updateValues();
+  draw();
+}
+
+sliderI.addEventListener('input', render);
+sliderDl.addEventListener('input', render);
+sliderR.addEventListener('input', render);
+sliderTheta.addEventListener('input', render);
+window.addEventListener('resize', render);
+
+render();
+</script>
+</body>
+</html>
